@@ -1,0 +1,10 @@
+{
+  "name": "Sport-Tracker",
+  "short_name": "Sport",
+  "lang": "de",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b0907",
+  "theme_color": "#0b0907",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}

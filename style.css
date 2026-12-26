@@ -1,0 +1,285 @@
+:root {
+  color-scheme: dark;
+  --grund: #0b0907;
+  --text: #f7f3ee;
+  --leise: #d3cbc1;
+  --linie: #ffffff1a;
+  --orange: #ff6a33;
+  /* Auf Unterscheidbarkeit geprüft, auch bei Rot-Grün-Schwäche. */
+  --laufen: var(--orange);
+  --schwimmen: #67bee9;
+  --rad: #ffbe1a;
+  --kraft: #7bf4ad;
+  --mobility: #a871f4;
+}
+
+.laufen { --farbe: var(--laufen); }
+.schwimmen { --farbe: var(--schwimmen); }
+.rad { --farbe: var(--rad); }
+.kraft { --farbe: var(--kraft); }
+.mobility { --farbe: var(--mobility); }
+.alle { --farbe: var(--text); }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+
+body {
+  background: var(--grund);
+  color: var(--text);
+  font: 1rem/1.4 -apple-system, system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Als Farbe angemeldet, damit der Wechsel weich übergeht. */
+@property --oben { syntax: "<color>"; inherits: true; initial-value: #4a2611; }
+@property --unten { syntax: "<color>"; inherits: true; initial-value: #4a2611; }
+body { transition: --oben .5s, --unten .5s; }
+
+/* Schein in der Farbe der Sportart, app.js setzt --oben und --unten.
+   Feste Helligkeit und begrenzte Sättigung, damit Orange nicht rot wird und Text auch bei Gelb und Hellgrün lesbar bleibt.
+   Eigene Ebene, weil background-attachment: fixed auf dem iPhone nicht funktioniert. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(130% 60% at 100% 0%, oklch(from var(--oben) .35 min(c * .7, .09) h), transparent),
+    radial-gradient(110% 45% at 0% 100%, oklch(from var(--unten) .32 min(c * .7, .09) h), transparent),
+    var(--grund);
+}
+
+main {
+  max-width: 30rem;
+  margin: auto;
+  padding: calc(env(safe-area-inset-top) + 1.25rem) 1rem calc(env(safe-area-inset-bottom) + 7.5rem);
+}
+
+h1 { font-size: 2rem; font-weight: 600; line-height: 1.15; letter-spacing: -.025em; }
+h2 { font-size: 1.0625rem; font-weight: 600; }
+ol, ul { list-style: none; }
+small { display: block; font-size: .8125rem; font-weight: 400; color: var(--leise); }
+svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+.kachel, nav, .rund, .auswahl button {
+  background: linear-gradient(155deg, #ffffff26, #ffffff0f 60%);
+  border: 1px solid #ffffff1c;
+  border-top-color: #ffffff3d;
+  -webkit-backdrop-filter: blur(28px) saturate(1.3);
+  backdrop-filter: blur(28px) saturate(1.3);
+}
+.kachel { margin-top: .875rem; padding: 1.25rem; border-radius: 1.75rem; }
+
+.zahl {
+  font-size: 3.5rem;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+}
+.zahl.gross { font-size: 5rem; }
+.zahl small { display: inline; margin-left: .2rem; font-size: 1.25rem; letter-spacing: 0; }
+
+/* Startseite */
+.wettkampf {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.75rem;
+}
+/* Der Name ist der Trainingstext und kann lang sein. */
+.wettkampf span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wettkampf span:last-child { flex: none; }
+.wettkampf b { color: var(--orange); font-size: 1.75rem; font-weight: 600; letter-spacing: -.03em; }
+
+.heute { background-image: linear-gradient(155deg, color-mix(in srgb, var(--farbe) 30%, transparent), #ffffff0f 65%); }
+.kopf { display: flex; align-items: center; gap: .75rem; }
+.kopf .status { margin-left: auto; }
+.heute .zahl { margin: 1.25rem 0 .5rem; font-size: 4.5rem; }
+.rennen { color: var(--orange); font-weight: 600; }
+.heute .plan { margin-top: .75rem; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Einheit als Zeile. Symbol: gefüllt = erledigt, umrandet = geplant, gestrichelt = ausgefallen. */
+.symbol {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1.5px solid var(--farbe);
+  border-radius: .75rem;
+  background: var(--farbe);
+  color: #17100a;
+}
+.symbol svg { width: 1.375rem; height: 1.375rem; }
+.symbol.geplant { background: none; color: var(--farbe); }
+.symbol.ausgefallen { background: none; color: var(--leise); border: 1.5px dashed var(--leise); }
+
+.zeile { display: flex; align-items: center; gap: .75rem; padding: .375rem 0; }
+#tag, #liste { margin-top: .5rem; }
+.titel { flex: 1; min-width: 0; line-height: 1.25; }
+.wert { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.zeile.ausgefallen .titel, .zeile.ausgefallen .wert { color: var(--leise); }
+.zeile.ausgefallen .titel { text-decoration: line-through; }
+
+.woche { margin-top: .5rem; }
+.woche .plan { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.woche li { display: grid; grid-template-columns: 2.25rem 1fr; gap: .5rem; padding: .375rem 0; border-top: 1px solid var(--linie); }
+.woche li:first-child { border: 0; }
+.woche li[aria-current] { margin: 0 -.625rem; padding: .375rem .625rem; border-radius: 1rem; border-color: transparent; background: #ffffff1f; }
+.woche li[aria-current] + li { border-color: transparent; }
+.datum { padding-top: .375rem; font-size: .8125rem; line-height: 1.2; color: var(--leise); }
+.datum b { display: block; font-size: 1.0625rem; font-weight: 600; color: var(--text); }
+.ruhe { padding: .75rem 0; color: var(--leise); }
+
+.anteile { display: flex; gap: 2px; height: .75rem; margin: 1rem 0 .5rem; border-radius: 99px; overflow: hidden; }
+.anteile i { background: var(--farbe); }
+.zeiten li { display: flex; align-items: center; gap: .625rem; padding: .5rem 0; border-top: 1px solid var(--linie); }
+.zeiten li:first-child { border: 0; }
+.zeiten li::before { content: ""; width: .625rem; height: .625rem; border-radius: 50%; background: var(--farbe); }
+.zeiten span { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+/* Blättern */
+.blaettern { display: flex; align-items: center; gap: .5rem; }
+.blaettern > :first-child { flex: 1; }
+.blaettern h1 { font-size: 1.25rem; }
+.rund { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 99px; }
+.rund svg { width: 1.25rem; height: 1.25rem; }
+.rund.breit { width: auto; padding: 0 1rem; }
+
+/* Kalender */
+.monat { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: .25rem; margin: 0 -.5rem; text-align: center; }
+.monat > span { padding-bottom: .375rem; font-size: .8125rem; color: var(--leise); }
+.monat button { height: 3.25rem; padding-top: .375rem; border-radius: 1rem; font-variant-numeric: tabular-nums; }
+.monat button span { display: flex; justify-content: center; gap: .25rem; height: .625rem; margin-top: .25rem; }
+.monat [aria-current] { background: #ffffff2b; font-weight: 700; }
+.monat [aria-pressed=true] { box-shadow: inset 0 0 0 1.5px var(--text); }
+#tag .plan, #liste .plan { white-space: pre-line; overflow-wrap: anywhere; }
+
+.punkt { flex: none; width: .625rem; height: .625rem; border: 2px solid var(--farbe, var(--text)); border-radius: 50%; background: var(--farbe, var(--text)); }
+.punkt.geplant { background: none; }
+.punkt.ausgefallen {
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(45deg, transparent 41%, var(--farbe, var(--text)) 41% 59%, transparent 59%),
+    linear-gradient(-45deg, transparent 41%, var(--farbe, var(--text)) 41% 59%, transparent 59%);
+}
+.legende { display: flex; flex-wrap: wrap; gap: .375rem 1rem; margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--linie); font-size: .8125rem; }
+.legende li { display: flex; align-items: center; gap: .375rem; }
+
+/* Statistik */
+#statistik .blaettern { margin-top: 1.25rem; }
+button:disabled { opacity: .4; cursor: default; }
+.segment { display: flex; margin-top: 1rem; padding: .1875rem; border-radius: 99px; background: #ffffff17; }
+.segment button { flex: 1; min-height: 2.75rem; border-radius: 99px; font-size: .875rem; }
+.auswahl { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-top: 1rem; }
+.auswahl button { display: flex; align-items: center; justify-content: center; gap: .25rem; min-height: 2.75rem; border-radius: 99px; font-size: .8125rem; }
+.auswahl svg { width: 1.125rem; height: 1.125rem; }
+.auswahl [aria-pressed=true], .segment [aria-pressed=true], nav [aria-current] { background: var(--text); color: #17100a; font-weight: 600; }
+
+.haupt .zahl { color: var(--farbe); }
+.vergleich { margin: .25rem 0 1rem; color: var(--leise); }
+.werte { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem 1rem; }
+.werte div { padding-top: .625rem; border-top: 1px solid var(--linie); }
+.werte dt { font-size: .8125rem; color: var(--leise); }
+.werte dd { font-size: 1.375rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+.diagrammkopf { display: flex; justify-content: space-between; gap: 1rem; }
+output { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+
+.tage { display: flex; height: 10rem; margin-top: .75rem; font-size: .8125rem; }
+.tage button { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-radius: .5rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tage i { flex: none; width: 70%; max-width: 1.5rem; min-height: 3px; margin: .25rem 0 .375rem; border-radius: .25rem .25rem 0 0; background: var(--farbe); }
+.tage .leer { background: #ffffff33; border-radius: 2px; }
+.tage .achse { color: var(--leise); }
+.tage [aria-pressed=true], .flaeche [aria-pressed=true] { background: #ffffff1f; }
+
+.linie { display: flex; gap: .375rem; height: 11rem; margin-top: .75rem; font-size: .6875rem; color: var(--leise); font-variant-numeric: tabular-nums; }
+.skala { display: flex; flex-direction: column; justify-content: space-between; padding-bottom: 1.5rem; text-align: right; }
+.flaeche { position: relative; flex: 1; display: flex; }
+.flaeche svg { position: absolute; inset: 0 0 1.5rem; width: 100%; height: calc(100% - 1.5rem); color: var(--farbe); pointer-events: none; }
+.flaeche polygon { fill: var(--farbe); stroke: none; opacity: .16; }
+.flaeche polyline { stroke-width: 2; vector-effect: non-scaling-stroke; }
+.flaeche button { position: relative; flex: 1; min-width: 0; padding-bottom: 1.5rem; border-radius: .5rem; }
+.flaeche button:disabled { opacity: 1; }
+.flaeche span { position: absolute; inset: auto 0 .25rem; }
+.flaeche i { position: absolute; left: 50%; width: .5rem; height: .5rem; margin: -.25rem; border-radius: 50%; background: var(--farbe); }
+.flaeche [aria-pressed=true] { color: var(--text); font-weight: 600; }
+.flaeche [aria-pressed=true] i { width: .875rem; height: .875rem; margin: -.4375rem; border: 2px solid var(--grund); }
+#liste .breit { margin: .75rem auto 0; }
+
+summary { list-style: none; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+button.zeile { width: 100%; text-align: left; }
+summary .zeile::after, button.zeile::after { flex: none; content: ""; width: .5rem; height: .5rem; margin: 0 .25rem; border: solid var(--leise); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+button.zeile::after { transform: rotate(-45deg); }
+details[open] summary .zeile::after { transform: rotate(-135deg); }
+details p { padding: .25rem 0 .75rem 3rem; color: var(--leise); }
+
+.heute .breit, #neu { margin-top: 1rem; }
+
+/* Einheit eintragen */
+dialog {
+  width: min(28rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 1.25rem;
+  overflow: auto;
+  border: 1px solid #ffffff3d;
+  border-radius: 1.75rem;
+  background: #211a15;
+  color: var(--text);
+}
+dialog::backdrop { background: #000000a6; }
+dialog h2 { font-size: 1.25rem; outline: none; }
+dialog .plan { margin-top: .25rem; color: var(--leise); white-space: pre-line; overflow-wrap: anywhere; }
+dialog label { display: block; margin-top: .875rem; font-size: .8125rem; color: var(--leise); }
+dialog small { margin-top: .375rem; }
+input, select, textarea {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: .25rem;
+  padding: .5rem .75rem;
+  border: 1px solid #ffffff3d;
+  border-radius: .875rem;
+  background: #ffffff14;
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem; /* darunter zoomt das iPhone beim Antippen hinein */
+}
+.haken { display: flex; align-items: center; gap: .625rem; min-height: 2.75rem; }
+.haken input { width: 1.375rem; min-height: 1.375rem; margin: 0; accent-color: var(--orange); }
+option { background: #211a15; }
+.knoepfe { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: 1.25rem; }
+.knoepfe .breit { padding: 0 .625rem; }
+#loeschen { margin-right: auto; }
+.speichern { background: var(--orange); color: #17100a; font-weight: 600; }
+
+/* Leiste unten */
+nav {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + .75rem);
+  transform: translateX(-50%);
+  display: flex;
+  width: min(21rem, calc(100% - 2rem));
+  padding: .3125rem;
+  border-radius: 99px;
+  background-color: #1a1410d9;
+}
+nav a {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: .4375rem 0 .375rem;
+  border-radius: 99px;
+  color: var(--text);
+  font-size: .75rem;
+  text-decoration: none;
+}
+nav svg { width: 1.375rem; height: 1.375rem; }

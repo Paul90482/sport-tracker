@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0907">
+<title>Sport-Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<svg hidden>
+  <symbol id="i-laufen" viewBox="0 0 24 24"><circle cx="15" cy="4.2" r="1.7"/><path d="M13.5 8.5 11 13.5l3.6 2.6-1.1 5M11 13.5l-2 3.7-4.6.4M13.5 8.5l-4.3.4-2 3.1M13.5 8.5l2.3 3.2 3.6-.4"/></symbol>
+  <symbol id="i-schwimmen" viewBox="0 0 24 24"><circle cx="18" cy="9.5" r="1.8"/><path d="M4.5 14 9 11.8 6.8 7.6l5.4-2.1M9 11.8l5 2.2M2.5 18c1.6 0 1.6 1.4 3.2 1.4S7.3 18 8.9 18s1.6 1.4 3.2 1.4S13.7 18 15.3 18s1.6 1.4 3.2 1.4S20.1 18 21.5 18"/></symbol>
+  <symbol id="i-rad" viewBox="0 0 24 24"><circle cx="5.5" cy="17" r="3.6"/><circle cx="18.5" cy="17" r="3.6"/><circle cx="15.5" cy="4.5" r="1.5"/><path d="M12 17v-3.8L8.8 10.5l4-3 2.4 3H18"/></symbol>
+  <symbol id="i-kraft" viewBox="0 0 24 24"><path d="M7 6.5v11M17 6.5v11M3.5 9.5v5M20.5 9.5v5M7 12h10"/></symbol>
+  <symbol id="i-mobility" viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="1.8"/><path d="M12 8.5v6M12 9l-4 3.3-4 .2M12 9l4 3.3 4 .2M12 14.5c-1.5 2.5-4 3.5-7.5 3.5 2 2 5 2 7.5.5 2.5 1.5 5.5 1.5 7.5-.5-3.5 0-6-1-7.5-3.5"/></symbol>
+  <symbol id="i-zurueck" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-vor" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+</svg>
+
+<!-- Die Statistik zeigt Beispiele bis Schritt 8. -->
+<main id="start">
+  <p class="wettkampf" id="wettkampf" hidden></p>
+
+  <h1>Heute</h1>
+  <div id="heute"></div>
+
+  <section class="kachel">
+    <h2>Diese Woche</h2>
+    <ol class="woche" id="woche"></ol>
+    <button class="rund breit" id="neu" hidden>Weitere Einheit eintragen</button>
+  </section>
+
+  <section class="kachel">
+    <h2>Zeit diese Woche</h2>
+    <div id="wochenzeit"></div>
+  </section>
+</main>
+
+<main id="kalender" hidden>
+  <div class="blaettern">
+    <h1 id="monatsname" aria-live="polite">Kalender</h1>
+    <button class="rund" id="monat-zurueck" aria-label="Voriger Monat" disabled><svg aria-hidden="true"><use href="#i-zurueck"/></svg></button>
+    <button class="rund" id="monat-vor" aria-label="Nächster Monat" disabled><svg aria-hidden="true"><use href="#i-vor"/></svg></button>
+    <button class="rund breit" id="monat-heute" disabled>Heute</button>
+  </div>
+  <section class="kachel">
+    <div class="monat" id="monat"></div>
+    <ul class="legende">
+      <li class="laufen"><i class="punkt"></i>Laufen</li>
+      <li class="schwimmen"><i class="punkt"></i>Schwimmen</li>
+      <li class="rad"><i class="punkt"></i>Rad</li>
+      <li class="kraft"><i class="punkt"></i>Kraft</li>
+      <li class="mobility"><i class="punkt"></i>Mobility</li>
+    </ul>
+    <ul class="legende">
+      <li><i class="punkt"></i>Erledigt</li>
+      <li><i class="punkt geplant"></i>Geplant</li>
+      <li><i class="punkt ausgefallen"></i>Ausgefallen</li>
+    </ul>
+  </section>
+  <section class="kachel">
+    <h2 id="tag-titel"></h2>
+    <div id="tag"></div>
+  </section>
+</main>
+
+<main id="statistik" hidden>
+  <h1>Statistik</h1>
+  <div class="segment" role="group" aria-label="Zeitraum">
+    <button data-feld="art" data-wert="woche" aria-pressed="false">Woche</button>
+    <button data-feld="art" data-wert="monat" aria-pressed="false">Monat</button>
+    <button data-feld="art" data-wert="jahr" aria-pressed="false">Jahr</button>
+  </div>
+  <div class="auswahl" role="group" aria-label="Sportart">
+    <button data-feld="sport" data-wert="laufen" aria-pressed="false"><svg aria-hidden="true"><use href="#i-laufen"/></svg>Laufen</button>
+    <button data-feld="sport" data-wert="schwimmen" aria-pressed="false"><svg aria-hidden="true"><use href="#i-schwimmen"/></svg>Schwimmen</button>
+    <button data-feld="sport" data-wert="rad" aria-pressed="false"><svg aria-hidden="true"><use href="#i-rad"/></svg>Rad</button>
+    <button data-feld="sport" data-wert="kraft" aria-pressed="false"><svg aria-hidden="true"><use href="#i-kraft"/></svg>Kraft</button>
+    <button data-feld="sport" data-wert="mobility" aria-pressed="false"><svg aria-hidden="true"><use href="#i-mobility"/></svg>Mobility</button>
+    <button data-feld="sport" data-wert="alle" aria-pressed="false">Alle</button>
+  </div>
+
+  <div class="blaettern">
+    <h2 id="zeitraum" aria-live="polite"></h2>
+    <button class="rund" id="zurueck" data-feld="zurueck" aria-label="Früher"><svg aria-hidden="true"><use href="#i-zurueck"/></svg></button>
+    <button class="rund" id="vor" data-feld="zurueck" aria-label="Später"><svg aria-hidden="true"><use href="#i-vor"/></svg></button>
+    <button class="rund breit" id="jetzt" data-feld="zurueck" data-wert="0">Heute</button>
+  </div>
+
+  <section class="kachel haupt">
+    <p class="zahl gross" id="haupt"></p>
+    <p class="vergleich" id="vergleich"></p>
+    <dl class="werte" id="werte"></dl>
+  </section>
+
+  <section class="kachel">
+    <div class="diagrammkopf"><h2 id="diagramm-titel"></h2><output id="diagramm-wert"></output></div>
+    <div id="diagramm"></div>
+  </section>
+
+  <section class="kachel" id="verlauf-kachel">
+    <div class="diagrammkopf"><h2 id="verlauf-titel"></h2><output id="verlauf-wert"></output></div>
+    <div class="segment" id="masse" role="group" aria-label="Messwert">
+      <button data-feld="mass" data-wert="km" aria-pressed="false">Kilometer</button>
+      <button data-feld="mass" data-wert="zeit" aria-pressed="false">Zeit</button>
+      <button data-feld="mass" data-wert="tempo" aria-pressed="false">Tempo</button>
+      <button data-feld="mass" data-wert="puls" aria-pressed="false">Puls</button>
+    </div>
+    <div id="verlauf"></div>
+  </section>
+
+  <section class="kachel">
+    <h2>Einheiten</h2>
+    <div id="liste"></div>
+  </section>
+</main>
+
+<dialog id="eintrag" aria-labelledby="eintrag-titel">
+  <form id="formular">
+    <h2 id="eintrag-titel" tabindex="-1" autofocus></h2>
+    <label>Training<textarea name="text" rows="4"></textarea></label>
+    <p class="plan" id="eintrag-original"></p>
+    <label>Datum<input type="date" name="datum" required></label>
+    <label>Sportart<select name="sportart"></select></label>
+    <label>Dauer in Minuten<input type="number" name="min" min="1" max="1440" inputmode="numeric"></label>
+    <label>Kilometer<input type="number" name="km" min="0" step="any" inputmode="decimal"></label>
+    <small id="eintrag-hinweis">Mit einer Dauer gilt die Einheit als erledigt.</small>
+    <label>RPE (0 bis 10)<input type="number" name="rpe" min="0" max="10" step="0.5" inputmode="decimal"></label>
+    <label>Feedback<textarea name="feedback" rows="3"></textarea></label>
+    <label class="haken"><input type="checkbox" name="wettkampf">Als Wettkampf markieren</label>
+    <div class="knoepfe">
+      <button type="button" class="rund breit" id="loeschen">Löschen</button>
+      <button type="button" class="rund breit" id="abbrechen">Abbrechen</button>
+      <button class="rund breit speichern">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<nav aria-label="Ansichten">
+  <a href="#start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Start</a>
+  <a href="#kalender"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5V6M15.5 3.5V6"/></svg>Kalender</a>
+  <a href="#statistik"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>Statistik</a>
+</nav>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
