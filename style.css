@@ -226,8 +226,8 @@ details[open] summary .zeile::after { transform: rotate(-135deg); }
 details p { padding: .25rem 0 .75rem 3rem; color: var(--leise); }
 
 .heute .breit, #neu { margin-top: 1rem; }
-#hochladen { margin: 1rem auto 0; }
-#hochladen-text { text-align: center; }
+#aktualisieren, #hochladen { margin: 1rem auto 0; }
+#garmin-text, #hochladen-text { text-align: center; }
 
 /* Einheit eintragen */
 dialog {

@@ -1,5 +1,5 @@
-// Plan und Einträge liegen im privaten Daten-Repository, auf dem Gerät eine Kopie für offline.
-const DATEN = 'https://api.github.com/repos/Paul90482/sport-tracker-daten/contents/';
+// Plan, Einträge und Garmin-Daten liegen im privaten Daten-Repository, auf dem Gerät eine Kopie für offline.
+const DATEN = 'https://api.github.com/repos/Paul90482/sport-tracker-daten/';
 
 export const lies = (name, sonst = null) => JSON.parse(localStorage.getItem(name)) ?? sonst;
 const schreib = (name, inhalt) => localStorage.setItem(name, JSON.stringify(inhalt));
@@ -33,9 +33,9 @@ const entpacke = ({ content }) => JSON.parse(new TextDecoder().decode(Uint8Array
 const verpacke = inhalt => btoa(Array.from(new TextEncoder().encode(JSON.stringify(inhalt)), b => String.fromCharCode(b)).join(''));
 
 // Ohne body lesen, mit body schreiben. Eine fehlende Datei ist beim Lesen null.
-async function github(datei, body) {
-  const antwort = await fetch(DATEN + datei, {
-    method: body ? 'PUT' : 'GET',
+async function github(datei, body, method = body ? 'PUT' : 'GET') {
+  const antwort = await fetch(DATEN + (method === 'POST' ? datei : `contents/${datei}`), {
+    method,
     body: body && JSON.stringify(body),
     headers: { Authorization: `Bearer ${localStorage.getItem('token')}`, Accept: 'application/vnd.github+json' },
     cache: 'no-store',
@@ -43,7 +43,24 @@ async function github(datei, body) {
   });
   if (antwort.status === 404 && !body) return null;
   if (!antwort.ok) throw Object.assign(new Error(`${datei}: ${antwort.status}`), { status: antwort.status });
-  return antwort.json();
+  return antwort.status === 204 ? null : antwort.json();
+}
+
+async function ladeGarmin() {
+  const datei = await github('garmin.json');
+  if (datei) schreib('garmin', entpacke(datei));
+  return lies('garmin')?.abgerufen;
+}
+
+// Startet den Abruf im Daten-Repository und wartet auf das Ergebnis. false = nach drei Minuten noch nichts da.
+export async function aktualisiereGarmin(pause = 5000) {
+  const vorher = await ladeGarmin();
+  await github('dispatches', { event_type: 'garmin' }, 'POST');
+  for (let i = 0; i < 36; i++) {
+    await new Promise(fertig => setTimeout(fertig, pause));
+    if (await ladeGarmin() !== vorher) return true;
+  }
+  return false;
 }
 
 export async function abgleichen(versuche = 3) {
@@ -61,6 +78,8 @@ export async function abgleichen(versuche = 3) {
   // Was während des Abgleichs eingetragen wurde, bleibt und kommt beim nächsten Mal dran.
   schreib('eintraege', mische(hier, lies('eintraege', {}), neu));
   schreib('abgeglichen', neu);
+
+  await ladeGarmin();
 
   const plan = await github('plan.json');
   if (lies('planOffen')) {

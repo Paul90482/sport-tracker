@@ -1,6 +1,6 @@
 import { auswahl, bereich, einheitenAm, eintragen, gemachte, kw, naechsterWettkampf, NAMEN, ohneKm, ohneTraining, SPORTARTEN, tagPlus, text, wert, zeitJeSport } from './rechnen.js';
 import { lesePlan, PlanFehler } from './plan.js';
-import { abgleichen, lies, setzePlan, ungesichert } from './speicher.js';
+import { abgleichen, aktualisiereGarmin, lies, setzePlan, ungesichert } from './speicher.js';
 
 const $ = id => document.getElementById(id);
 
@@ -230,6 +230,27 @@ $('datei').addEventListener('change', async ev => {
   ev.target.value = ''; // sonst löst dieselbe Datei beim nächsten Mal nichts aus
 });
 
+function zeigeGarmin() {
+  const garmin = lies('garmin');
+  if (!garmin || $('aktualisieren').disabled) return;
+  const zeit = new Date(garmin.abgerufen).toLocaleString('de', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  $('garmin-text').textContent = `Garmin zuletzt abgerufen: ${zeit}`;
+}
+$('aktualisieren').addEventListener('click', async () => {
+  $('aktualisieren').disabled = true;
+  $('garmin-text').textContent = 'Garmin wird abgerufen, das dauert etwa eine Minute …';
+  let meldung;
+  try {
+    if (!await aktualisiereGarmin()) meldung = 'Von Garmin kam nichts Neues an. Versuche es später noch einmal. Klappt es weiter nicht, ist vielleicht der Garmin-Schlüssel abgelaufen.';
+  } catch (fehler) {
+    console.error(fehler);
+    meldung = 'Garmin konnte nicht abgerufen werden. Prüfe die Internetverbindung und das GitHub-Token.';
+  }
+  $('aktualisieren').disabled = false;
+  if (meldung) $('garmin-text').textContent = meldung;
+  else zeigeGarmin();
+});
+
 // Statistik. zeigePlan() füllt die Einheiten, die neueste steht vorn.
 let einheitenGemacht = [];
 // Puls beim Laufen kommt mit Garmin dazu (Schritt 14).
@@ -422,6 +443,7 @@ function gleicheAb() {
       : plan ? 'Noch nicht gesichert. Deine Änderungen liegen auf diesem Gerät und werden beim nächsten Öffnen mit Internet übertragen.'
       : 'Die Daten konnten nicht geladen werden. Prüfe die Internetverbindung.';
 
+    zeigeGarmin();
     if (kopie() === vorher) return;
     plan = lies('plan');
     if (plan) zeigePlan();

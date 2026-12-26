@@ -1,6 +1,6 @@
 // Aufruf: node app/speicher.test.mjs. Nur erfundene Werte.
 import assert from 'node:assert/strict';
-import { abgleichen, lies, mische, setzePlan, ungesichert } from './speicher.js';
+import { abgleichen, aktualisiereGarmin, lies, mische, setzePlan, ungesichert } from './speicher.js';
 
 assert.deepEqual(mische({ a: 1, b: 1, c: 1 }, { a: 2, c: 1, d: 1 }, { a: 1, b: 1, c: 3, e: 1 }), { a: 2, c: 3, d: 1, e: 1 });
 
@@ -10,13 +10,18 @@ globalThis.localStorage = { getItem: k => geraet.get(k) ?? null, setItem: (k, v)
 const setze = e => localStorage.setItem('eintraege', JSON.stringify(e));
 const packe = o => Buffer.from(JSON.stringify(o)).toString('base64').replace(/(.{60})/g, '$1\n');
 const repo = {};
-let sha = 0, schreibt = 0, vorPut = () => {}, status;
+let sha = 0, schreibt = 0, vorPut = () => {}, beimAbruf = () => {}, status;
 const lege = (name, o) => repo[name] = { content: packe(o), sha: String(++sha) };
 const imRepo = () => JSON.parse(Buffer.from(repo['eintraege.json'].content, 'base64'));
 globalThis.fetch = async (url, { method, body }) => {
   const name = url.split('/').at(-1);
   if (status) return new Response('{}', { status });
   if (method === 'GET') return repo[name] ? Response.json(repo[name]) : new Response('{}', { status: 404 });
+  if (method === 'POST') {
+    assert.deepEqual([name, JSON.parse(body)], ['dispatches', { event_type: 'garmin' }]);
+    beimAbruf();
+    return new Response(null, { status: 204 });
+  }
   vorPut();
   const neu = JSON.parse(body);
   if (neu.sha !== repo[name]?.sha) return new Response('{}', { status: 409 });
@@ -93,4 +98,18 @@ assert.deepEqual([ungesichert(), lies('eintraege')], [false, vorher]);
 lege('plan.json', { tage: ['anderes Gerät'] });
 await abgleichen();
 assert.deepEqual(lies('plan'), { tage: ['anderes Gerät'] });
+
+// „Jetzt aktualisieren“ wartet auf neue Garmin-Daten, auch beim allerersten Mal
+assert.equal(await aktualisiereGarmin(0), false);
+for (const abgerufen of ['1', '2']) {
+  beimAbruf = () => setTimeout(() => lege('garmin.json', { abgerufen }), 5);
+  assert.equal(await aktualisiereGarmin(1), true);
+  assert.deepEqual(lies('garmin'), { abgerufen });
+}
+// Der normale Abgleich holt sie auch, ein Fehler lässt sie stehen
+lege('garmin.json', { abgerufen: '3' });
+await abgleichen();
+status = 403;
+await assert.rejects(aktualisiereGarmin(0), { status });
+assert.deepEqual(lies('garmin'), { abgerufen: '3' });
 console.log('ok');
