@@ -1,6 +1,6 @@
 // Aufruf: node app/speicher.test.mjs. Nur erfundene Werte.
 import assert from 'node:assert/strict';
-import { abgleichen, lies, mische, ungesichert } from './speicher.js';
+import { abgleichen, lies, mische, setzePlan, ungesichert } from './speicher.js';
 
 assert.deepEqual(mische({ a: 1, b: 1, c: 1 }, { a: 2, c: 1, d: 1 }, { a: 1, b: 1, c: 3, e: 1 }), { a: 2, c: 3, d: 1, e: 1 });
 
@@ -79,4 +79,18 @@ status = 0;
 delete repo['eintraege.json'];
 await abgleichen();
 assert.deepEqual(imRepo(), vorher);
+
+// Ein offline hochgeladener Plan wartet und wird nicht vom alten überschrieben
+setzePlan({ tage: ['neu'] });
+status = 500;
+await assert.rejects(abgleichen());
+status = 0;
+assert.deepEqual([lies('plan'), ungesichert()], [{ tage: ['neu'] }, true]);
+await abgleichen();
+assert.deepEqual(JSON.parse(Buffer.from(repo['plan.json'].content, 'base64')), { tage: ['neu'] });
+assert.deepEqual([ungesichert(), lies('eintraege')], [false, vorher]);
+// Danach kommt der Plan wieder aus dem Repository
+lege('plan.json', { tage: ['anderes Gerät'] });
+await abgleichen();
+assert.deepEqual(lies('plan'), { tage: ['anderes Gerät'] });
 console.log('ok');

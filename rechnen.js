@@ -89,10 +89,14 @@ export function einheitenAm(tag, heute, eintraege = {}) {
       titel: [...new Set((g.sportart ? [basis] : varianten).map(v => NAMEN[v.sportart]))].join(' oder ') + (e.optional ? ' (optional)' : ''),
     };
   });
+  const eigene = Object.entries(eintraege).filter(([id]) => id.startsWith(`${tag.datum}/+`)).map(([id, e]) => {
+    // Steht sie inzwischen auch im Sheet, zählt sie nur einmal.
+    const i = offen.findIndex(ist => verwandt(ist.sportart).includes(e.sportart));
+    if (i >= 0) return ausSheet(id.split('/')[1], offen.splice(i, 1)[0], 'Zusätzlich');
+    return { ...e, id, sport: klasse(e), titel: NAMEN[e.sportart], status: 'Zusätzlich', sportarten: SPORTARTEN, eigene: true };
+  });
   const zusaetzlich = offen.map(ist =>
     ausSheet(`${ist.sportart}-${tag.ist.filter(i => i.sportart === ist.sportart).indexOf(ist)}`, ist, 'Zusätzlich'));
-  const eigene = Object.entries(eintraege).filter(([id]) => id.startsWith(`${tag.datum}/+`)).map(([id, e]) =>
-    ({ ...e, id, sport: klasse(e), titel: NAMEN[e.sportart], status: 'Zusätzlich', sportarten: SPORTARTEN, eigene: true }));
   return [...geplant, ...zusaetzlich, ...eigene];
 }
 

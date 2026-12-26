@@ -16,7 +16,14 @@ export function mische(vorher, jetzt, dort) {
   return neu;
 }
 
+// Ein hochgeladener Plan wartet mit dieser Marke, bis er im Repository angekommen ist.
+export function setzePlan(plan) {
+  schreib('planOffen', true);
+  schreib('plan', plan);
+}
+
 export function ungesichert() {
+  if (lies('planOffen')) return true;
   const dort = lies('abgeglichen', {});
   return !gleich(mische(dort, lies('eintraege', {}), dort), dort);
 }
@@ -56,6 +63,12 @@ export async function abgleichen(versuche = 3) {
   schreib('abgeglichen', neu);
 
   const plan = await github('plan.json');
+  if (lies('planOffen')) {
+    const hochgeladen = lies('plan');
+    await github('plan.json', { message: 'Plan', content: verpacke(hochgeladen), sha: plan?.sha });
+    if (gleich(hochgeladen, lies('plan'))) schreib('planOffen', false);
+    return;
+  }
   if (!plan) throw Object.assign(new Error('plan.json fehlt'), { status: 404 });
   schreib('plan', entpacke(plan));
 }

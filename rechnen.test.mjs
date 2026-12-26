@@ -109,4 +109,9 @@ const gemacht = gemachte([{ ...sheetTag, datum: '2026-12-24', ist: [gelaufen] },
 assert.deepEqual(gemacht.map(x => [x.sport, x.datum, x.min]), [['kraft', tag(2026, 12, 25), 40], ['laufen', tag(2026, 12, 24), 42.5]]);
 assert.equal(wert([{ rpe: 0 }, { rpe: 4 }, { rpe: null }], 'rpe'), 2);
 assert.equal(wert([{ sport: 'laufen', km: 5, min: 30 }, { sport: 'laufen', km: 5, min: null }], 'tempo'), 6);
+// Eine eigene Einheit, die später auch im Sheet steht, zählt einmal und behält ihre Einträge
+const eigen = { '2026-12-25/+1': { sportart: 'laufen', min: 40, rpe: 7 } };
+const frei = { ...sheetTag, einheiten: [], ist: [gelaufen] };
+assert.deepEqual(am(frei, eigen).map(x => [x.id, x.status, x.min, x.rpe, x.feedback]), [['2026-12-25/+1', 'Zusätzlich', 42.5, 7, 'gut']]);
+assert.equal(am({ ...frei, ist: [{ ...gelaufen, sportart: 'schwimmen' }] }, eigen).length, 2);
 console.log('ok');

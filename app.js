@@ -1,5 +1,6 @@
 import { auswahl, bereich, einheitenAm, eintragen, gemachte, kw, naechsterWettkampf, NAMEN, ohneKm, ohneTraining, SPORTARTEN, tagPlus, text, wert, zeitJeSport } from './rechnen.js';
-import { abgleichen, lies, ungesichert } from './speicher.js';
+import { lesePlan, PlanFehler } from './plan.js';
+import { abgleichen, lies, setzePlan, ungesichert } from './speicher.js';
 
 const $ = id => document.getElementById(id);
 
@@ -206,6 +207,29 @@ for (const ansicht of ['start', 'tag']) $(ansicht).addEventListener('click', ev 
 });
 $('neu').addEventListener('click', () => oeffne());
 
+$('hochladen').addEventListener('click', () => $('datei').click());
+$('datei').addEventListener('change', async ev => {
+  const [datei] = ev.target.files;
+  if (!datei) return;
+  $('hochladen').disabled = true;
+  $('hochladen-text').textContent = 'Plan wird gelesen …';
+  try {
+    const neu = await lesePlan(await datei.arrayBuffer());
+    // Tage, die in der Datei fehlen, bleiben erhalten.
+    const tage = [...plan.tage.filter(t => !neu.some(n => n.datum === t.datum)), ...neu].sort((a, b) => a.datum < b.datum ? -1 : 1);
+    setzePlan({ tage });
+    plan = { tage };
+    zeigePlan();
+    $('hochladen-text').textContent = 'Plan übernommen.';
+    gleicheAb();
+  } catch (fehler) {
+    console.error(fehler);
+    $('hochladen-text').textContent = fehler instanceof PlanFehler ? fehler.message : 'Die Datei konnte nicht gelesen werden. Der bisherige Plan bleibt.';
+  }
+  $('hochladen').disabled = false;
+  ev.target.value = ''; // sonst löst dieselbe Datei beim nächsten Mal nichts aus
+});
+
 // Statistik. zeigePlan() füllt die Einheiten, die neueste steht vorn.
 let einheitenGemacht = [];
 // Puls beim Laufen kommt mit Garmin dazu (Schritt 14).
@@ -395,7 +419,7 @@ function gleicheAb() {
     $('token').hidden = token && !keinZugriff;
     $('verbinden-text').textContent = !token ? 'Gib einmalig das GitHub-Token für dein Daten-Repository ein.'
       : keinZugriff ? `Kein Zugriff auf die Daten (${fehler.message}). Ist das Token abgelaufen, oder fehlt ihm die Berechtigung?`
-      : plan ? 'Noch nicht gesichert. Deine Einträge liegen auf diesem Gerät und werden beim nächsten Öffnen mit Internet übertragen.'
+      : plan ? 'Noch nicht gesichert. Deine Änderungen liegen auf diesem Gerät und werden beim nächsten Öffnen mit Internet übertragen.'
       : 'Die Daten konnten nicht geladen werden. Prüfe die Internetverbindung.';
 
     if (kopie() === vorher) return;
