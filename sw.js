@@ -1,5 +1,5 @@
 // Neue Dateien der App hier eintragen, sonst fehlen sie ohne Internet.
-const DATEIEN = ['./', 'style.css', 'app.js', 'rechnen.js', 'manifest.webmanifest', 'icon.png'].map(d => new URL(d, location).href);
+const DATEIEN = ['./', 'style.css', 'app.js', 'rechnen.js', 'speicher.js', 'manifest.webmanifest', 'icon.png'].map(d => new URL(d, location).href);
 
 addEventListener('install', ev => ev.waitUntil(caches.open('app').then(c => c.addAll(DATEIEN.map(d => new Request(d, { cache: 'reload' }))))));
 

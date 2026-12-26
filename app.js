@@ -1,4 +1,5 @@
 import { auswahl, bereich, einheitenAm, eintragen, gemachte, kw, naechsterWettkampf, NAMEN, ohneKm, ohneTraining, SPORTARTEN, tagPlus, text, wert, zeitJeSport } from './rechnen.js';
+import { abgleichen, lies, ungesichert } from './speicher.js';
 
 const $ = id => document.getElementById(id);
 
@@ -21,8 +22,7 @@ const zeile = e => `
 let plan, heutigeSportarten = [];
 
 const iso = d => d.toLocaleDateString('sv'); // Schweden schreibt JJJJ-MM-TT
-// Einträge liegen bis Schritt 10 nur auf dem Gerät.
-const gespeichert = () => JSON.parse(localStorage.getItem('eintraege') ?? '{}');
+const gespeichert = () => lies('eintraege', {});
 
 function leser(heute, eintraege) {
   return d => {
@@ -124,6 +124,7 @@ $('monat').addEventListener('click', ev => {
 });
 
 function zeigePlan() {
+  document.body.classList.remove('leer');
   einheitenGemacht = gemachte(plan.tage, iso(new Date()), gespeichert());
   zeigeStart();
   zeigeKalender();
@@ -175,6 +176,7 @@ function speichere(eintraege) {
   }
   $('eintrag').close();
   zeigePlan();
+  gleicheAb();
 }
 
 formular.addEventListener('input', passeFelderAn);
@@ -378,17 +380,44 @@ zeigeAnsicht();
 // Start ohne Internet.
 navigator.serviceWorker?.register('sw.js').catch(console.error);
 
-try {
-  const antwort = await fetch('../daten/plan.json', { cache: 'no-cache' });
-  if (!antwort.ok) throw new Error(`Plan: ${antwort.status}`);
-  plan = await antwort.json();
-  zeigePlan();
-  $('neu').hidden = false;
-  // Auf dem iPhone bleibt die App über Mitternacht offen, „Heute“ muss dann weiterrücken.
-  addEventListener('visibilitychange', () => document.hidden || zeigePlan());
-} catch (fehler) {
-  console.error(fehler);
-  $('heute').innerHTML = '<p class="kachel">Der Plan konnte nicht geladen werden.</p>';
-  $('tag').textContent = 'Der Plan konnte nicht geladen werden.';
-  $('statistik').innerHTML = '<h1>Statistik</h1><p class="kachel">Der Plan konnte nicht geladen werden.</p>';
+// Abgleich mit dem Daten-Repository, immer nur einer zur Zeit.
+let abgleich = Promise.resolve();
+function gleicheAb() {
+  abgleich = abgleich.then(async () => {
+    const token = localStorage.getItem('token');
+    const kopie = () => localStorage.getItem('plan') + localStorage.getItem('eintraege');
+    const vorher = kopie();
+    let fehler;
+    if (token) await abgleichen().catch(f => { console.error(f); fehler = f; });
+
+    const keinZugriff = [401, 403, 404].includes(fehler?.status);
+    $('verbinden').hidden = token && !keinZugriff && !(fehler && (!plan || ungesichert()));
+    $('token').hidden = token && !keinZugriff;
+    $('verbinden-text').textContent = !token ? 'Gib einmalig das GitHub-Token für dein Daten-Repository ein.'
+      : keinZugriff ? `Kein Zugriff auf die Daten (${fehler.message}). Ist das Token abgelaufen, oder fehlt ihm die Berechtigung?`
+      : plan ? 'Noch nicht gesichert. Deine Einträge liegen auf diesem Gerät und werden beim nächsten Öffnen mit Internet übertragen.'
+      : 'Die Daten konnten nicht geladen werden. Prüfe die Internetverbindung.';
+
+    if (kopie() === vorher) return;
+    plan = lies('plan');
+    if (plan) zeigePlan();
+  }).catch(console.error);
 }
+$('token').addEventListener('submit', ev => {
+  ev.preventDefault();
+  localStorage.setItem('token', ev.target.elements.wert.value);
+  ev.target.reset();
+  $('verbinden-text').textContent = 'Verbinde …';
+  gleicheAb();
+});
+
+plan = lies('plan');
+if (plan) zeigePlan();
+gleicheAb();
+// Auf dem iPhone bleibt die App über Mitternacht offen, „Heute“ muss dann weiterrücken.
+addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (plan) zeigePlan();
+  gleicheAb();
+});
+addEventListener('online', gleicheAb);

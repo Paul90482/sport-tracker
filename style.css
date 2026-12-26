@@ -82,6 +82,12 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .zahl.gross { font-size: 5rem; }
 .zahl small { display: inline; margin-left: .2rem; font-size: 1.25rem; letter-spacing: 0; }
 
+/* Token und Hinweise zum Abgleich, ohne Plan die einzige Kachel. */
+.leer main, .leer nav { display: none; }
+#verbinden { max-width: 28rem; margin: calc(env(safe-area-inset-top) + 1.25rem) auto 1.25rem; width: calc(100% - 2rem); }
+#verbinden:not([hidden]) ~ main { padding-top: 0; }
+#token button { margin-top: 1rem; }
+
 /* Startseite */
 .wettkampf {
   display: flex;
@@ -236,7 +242,7 @@ dialog {
 dialog::backdrop { background: #000000a6; }
 dialog h2 { font-size: 1.25rem; outline: none; }
 dialog .plan { margin-top: .25rem; color: var(--leise); white-space: pre-line; overflow-wrap: anywhere; }
-dialog label { display: block; margin-top: .875rem; font-size: .8125rem; color: var(--leise); }
+dialog label, #token label { display: block; margin-top: .875rem; font-size: .8125rem; color: var(--leise); }
 dialog small { margin-top: .375rem; }
 input, select, textarea {
   display: block;
