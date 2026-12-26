@@ -1,4 +1,4 @@
-import { auswahl, bereich, einheitenAm, eintragen, gemachte, kw, naechsterWettkampf, NAMEN, ohneKm, ohneTraining, SPORTARTEN, tagPlus, text, wert, zeitJeSport } from './rechnen.js';
+import { auswahl, bereich, einheitenAm, eintragen, gemachte, kw, mitGarmin, naechsterWettkampf, NAMEN, ohneKm, ohneTraining, SPORTARTEN, tagPlus, text, wert, zeitJeSport } from './rechnen.js';
 import { lesePlan, PlanFehler } from './plan.js';
 import { abgleichen, aktualisiereGarmin, lies, setzePlan, ungesichert } from './speicher.js';
 
@@ -124,6 +124,14 @@ $('monat').addEventListener('click', ev => {
   $('monat').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
 });
 
+// Der gespeicherte Plan bleibt ohne Garmin, damit nichts davon hochgeladen wird.
+function ladePlan() {
+  plan = lies('plan');
+  if (!plan) return;
+  plan.tage = mitGarmin(plan.tage, lies('garmin'));
+  zeigePlan();
+}
+
 function zeigePlan() {
   document.body.classList.remove('leer');
   einheitenGemacht = gemachte(plan.tage, iso(new Date()), gespeichert());
@@ -154,6 +162,12 @@ function oeffne(e) {
   f.sportart.innerHTML = sportarten.map(s => `<option value="${s}">${NAMEN[s]}</option>`).join('');
   f.sportart.value = e?.sportart ?? sportarten[0];
   f.sportart.parentElement.hidden = sportarten.length === 1;
+  const aktivitaeten = /\/\d+$/.test(e?.id) ? plan.tage.find(t => t.datum === e.id.split('/')[0]).ist.filter(i => i.id) : [];
+  f.garmin.parentElement.hidden = !aktivitaeten.length;
+  f.garmin.innerHTML = '<option value="">Automatisch</option>' + aktivitaeten.map(a =>
+    `<option value="${a.id}">${NAMEN[a.sportart]}, ${a.start} Uhr, ${a.km ? mitEinheit('km', a.km) : `${Math.round(a.dauer_s / 60)} min`}</option>`).join('')
+    + '<option value="0">Keine</option>';
+  f.garmin.value = aktivitaeten.some(a => a.id === e.garmin) || e?.garmin === 0 ? e.garmin : '';
   f.datum.parentElement.hidden = !!e;
   f.datum.disabled = !!e;
   f.datum.min = plan.tage[0].datum;
@@ -190,6 +204,11 @@ formular.addEventListener('submit', ev => {
   if (!offene?.gemessen) Object.assign(werte, {
     min: zahl(f.min), km: ohneKm(f.sportart.value) ? null : zahl(f.km),
   });
+  if (!f.garmin.parentElement.hidden) {
+    werte.garmin = zahl(f.garmin);
+    // Die Sportart im Formular gehört noch zur alten Zuordnung.
+    if (werte.garmin !== (offene.garmin ?? null)) delete werte.sportart;
+  }
   const datum = offene ? offene.id.split('/')[0] : f.datum.value;
   speichere(eintragen(gespeichert(), plan.tage.find(t => t.datum === datum), offene?.id, werte));
 });
@@ -216,10 +235,9 @@ $('datei').addEventListener('change', async ev => {
   try {
     const neu = await lesePlan(await datei.arrayBuffer());
     // Tage, die in der Datei fehlen, bleiben erhalten.
-    const tage = [...plan.tage.filter(t => !neu.some(n => n.datum === t.datum)), ...neu].sort((a, b) => a.datum < b.datum ? -1 : 1);
+    const tage = [...lies('plan').tage.filter(t => !neu.some(n => n.datum === t.datum)), ...neu].sort((a, b) => a.datum < b.datum ? -1 : 1);
     setzePlan({ tage });
-    plan = { tage };
-    zeigePlan();
+    ladePlan();
     $('hochladen-text').textContent = 'Plan übernommen.';
     gleicheAb();
   } catch (fehler) {
@@ -248,13 +266,15 @@ $('aktualisieren').addEventListener('click', async () => {
   }
   $('aktualisieren').disabled = false;
   if (meldung) $('garmin-text').textContent = meldung;
-  else zeigeGarmin();
+  else {
+    zeigeGarmin();
+    ladePlan();
+  }
 });
 
 // Statistik. zeigePlan() füllt die Einheiten, die neueste steht vorn.
 let einheitenGemacht = [];
-// Puls beim Laufen kommt mit Garmin dazu (Schritt 14).
-const MASSE = { laufen: ['km', 'zeit', 'tempo'], schwimmen: ['km', 'zeit', 'tempo'], rad: ['km', 'zeit'] };
+const MASSE = { laufen: ['km', 'zeit', 'tempo', 'puls'], schwimmen: ['km', 'zeit', 'tempo'], rad: ['km', 'zeit'] };
 const stand = { art: 'woche', sport: 'laufen', zurueck: 0, mass: 'km' };
 
 const monatKurz = d => d.toLocaleDateString('de', { month: 'long' }).slice(0, 3);
@@ -430,7 +450,7 @@ let abgleich = Promise.resolve();
 function gleicheAb() {
   abgleich = abgleich.then(async () => {
     const token = localStorage.getItem('token');
-    const kopie = () => localStorage.getItem('plan') + localStorage.getItem('eintraege');
+    const kopie = () => ['plan', 'eintraege', 'garmin'].map(name => localStorage.getItem(name)).join();
     const vorher = kopie();
     let fehler;
     if (token) await abgleichen().catch(f => { console.error(f); fehler = f; });
@@ -444,9 +464,7 @@ function gleicheAb() {
       : 'Die Daten konnten nicht geladen werden. Prüfe die Internetverbindung.';
 
     zeigeGarmin();
-    if (kopie() === vorher) return;
-    plan = lies('plan');
-    if (plan) zeigePlan();
+    if (kopie() !== vorher) ladePlan();
   }).catch(console.error);
 }
 $('token').addEventListener('submit', ev => {
@@ -457,8 +475,7 @@ $('token').addEventListener('submit', ev => {
   gleicheAb();
 });
 
-plan = lies('plan');
-if (plan) zeigePlan();
+ladePlan();
 gleicheAb();
 // Auf dem iPhone bleibt die App über Mitternacht offen, „Heute“ muss dann weiterrücken.
 addEventListener('visibilitychange', () => {

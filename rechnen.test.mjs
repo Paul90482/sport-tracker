@@ -1,6 +1,6 @@
 // Start: node app/rechnen.test.mjs
 import assert from 'node:assert/strict';
-import { auswahl, bereich, einheitenAm, eintragen, gemachte, kw, naechsterWettkampf, ohneTraining, text, wert, zeitJeSport } from './rechnen.js';
+import { auswahl, bereich, einheitenAm, eintragen, gemachte, kw, mitGarmin, naechsterWettkampf, ohneTraining, text, wert, zeitJeSport } from './rechnen.js';
 
 const tag = (j, m, t) => new Date(j, m - 1, t);
 const heute = tag(2026, 12, 26);
@@ -49,7 +49,7 @@ assert.deepEqual(e, {}); // unverändert bleibt beim Sheet
 e = eintragen({}, sheetTag, '2026-12-25/0', { rpe: null, feedback: 'gut', min: 40, km: 7 });
 assert.deepEqual(e, { '2026-12-25/0': { rpe: null, min: 40, km: 7 } });
 assert.deepEqual(am(sheetTag, e).map(x => [x.status, x.rpe, x.feedback, x.min, x.km]), [['Erledigt', null, 'gut', 40, 7]]);
-assert.equal(am({ ...sheetTag, ist: [gelaufen] }, e)[0].km, 6.3); // gemessen geht vor
+assert.equal(am({ ...sheetTag, ist: [gelaufen] }, e)[0].km, 7); // die App geht vor
 // Neu: erfüllt die offene optionale Einheit, sonst zusätzlich
 const optional = { ...sheetTag, einheiten: [{ ...lauf, optional: true }] };
 const neu = { rpe: null, feedback: null, min: 30, km: null };
@@ -112,6 +112,37 @@ assert.equal(wert([{ sport: 'laufen', km: 5, min: 30 }, { sport: 'laufen', km: 5
 // Eine eigene Einheit, die später auch im Sheet steht, zählt einmal und behält ihre Einträge
 const eigen = { '2026-12-25/+1': { sportart: 'laufen', min: 40, rpe: 7 } };
 const frei = { ...sheetTag, einheiten: [], ist: [gelaufen] };
-assert.deepEqual(am(frei, eigen).map(x => [x.id, x.status, x.min, x.rpe, x.feedback]), [['2026-12-25/+1', 'Zusätzlich', 42.5, 7, 'gut']]);
+assert.deepEqual(am(frei, eigen).map(x => [x.id, x.status, x.min, x.rpe, x.feedback]), [['2026-12-25/+1', 'Zusätzlich', 40, 7, 'gut']]);
 assert.equal(am({ ...frei, ist: [{ ...gelaufen, sportart: 'schwimmen' }] }, eigen).length, 2);
+
+// Garmin
+const aktiv = (activityId, zeit, typeKey, distance, duration, averageHR) => ({ activityId, startTimeLocal: `2026-12-25 ${zeit}:00`, typeKey, distance, duration, averageHR });
+const uhrTag = (t, ...aktivitaeten) => mitGarmin([t], { aktivitaeten })[0];
+const kurz = (t, e) => am(t, e).map(x => `${x.titel}: ${x.status}`);
+assert.deepEqual(mitGarmin([sheetTag], null), [sheetTag]); // noch nichts abgerufen
+// Ersetzt das Sheet, zählt einmal. Anderes aus dem Sheet bleibt, Wandern zählt nicht.
+const beides = uhrTag({ ...sheetTag, ist: [gelaufen, { sportart: 'schwimmen', dauer_s: 60, km: 1 }] },
+  aktiv(2, '18:00', 'running', 5000, 1500, 150), aktiv(3, '12:00', 'hiking', 5000, 1500, 90));
+assert.deepEqual(am(beides, {}).map(x => [x.titel, x.status, x.km, x.min, x.puls]),
+  [['Laufen', 'Erledigt', 5, 25, 150], ['Schwimmen', 'Zusätzlich', 1, 1, undefined]]);
+assert.equal(uhrTag({ ...kraft }, aktiv(4, '20:00', 'other', 0, 1800, 100)).ist.length, 1);
+// Zwei Läufe, einer geplant: die frühere Aktivität zählt, von Hand umkehrbar
+const zwei = uhrTag(sheetTag, aktiv(6, '18:00', 'running', 9000, 2700, 160), aktiv(5, '08:00', 'running', 2000, 900, 120));
+assert.deepEqual(am(zwei, {}).map(x => [x.status, x.km]), [['Erledigt', 2], ['Zusätzlich', 9]]);
+e = eintragen({}, zwei, id, { garmin: 6 });
+assert.deepEqual(am(zwei, e).map(x => [x.status, x.km]), [['Erledigt', 9], ['Zusätzlich', 2]]);
+assert.deepEqual(eintragen(e, zwei, id, { garmin: 6, rpe: 3, sportart: 'laufen' }), { [id]: { garmin: 6 } });
+assert.deepEqual(eintragen(e, zwei, id, { garmin: null }), {});
+// Keine Zuordnung, andere Sportart, und eine zugeordnete Aktivität ist für andere vergeben
+const eine = uhrTag({ ...sheetTag, einheiten: [lauf, rolle] }, aktiv(7, '08:00', 'running', 5000, 1500, 150));
+assert.deepEqual(kurz(eine, { [id]: { garmin: 0 } }), ['Laufen: Ausgefallen', 'Rad drinnen: Ausgefallen', 'Laufen: Zusätzlich']);
+e = eintragen({}, eine, '2026-12-25/1', { garmin: 7, min: null, km: null });
+assert.deepEqual(kurz(eine, e), ['Laufen: Ausgefallen', 'Laufen: Erledigt']);
+e = eintragen(e, eine, '2026-12-25/1', { garmin: 7, sportart: 'rad_indoor' });
+assert.deepEqual(kurz(eine, e), ['Laufen: Ausgefallen', 'Rad drinnen: Erledigt']);
+// Falsch erkannte Sportart einer zusätzlichen Aktivität
+const sonst = uhrTag({ ...sheetTag, einheiten: [] }, aktiv(8, '08:00', 'other', 0, 1800, 100));
+e = eintragen({}, sonst, '2026-12-25/kraft-0', { sportart: 'schwimmen', min: 30, km: null });
+assert.deepEqual(e, { '2026-12-25/kraft-0': { sportart: 'schwimmen' } });
+assert.deepEqual(kurz(sonst, e), ['Schwimmen: Zusätzlich']);
 console.log('ok');

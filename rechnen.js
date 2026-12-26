@@ -44,23 +44,46 @@ export const ohneKm = sportart => sportart === 'kraft' || sportart === 'mobility
 const verwandt = sportart => SPORTARTEN.filter(s =>
   s === sportart || (ohneKm(s) && ohneKm(sportart)) || klasse({ sportart: s }) === klasse({ sportart }));
 
+// Andere Garmin-Typen (z. B. Wandern) sind keine Sportart der App. „other“ gilt als Kraft.
+const GARMIN = [
+  [/running/, 'laufen'], [/swimming/, 'schwimmen'], [/indoor_cycling|virtual_ride/, 'rad_indoor'], [/cycling|biking/, 'rad_outdoor'],
+  [/strength|^other$/, 'kraft'], [/yoga|pilates|mobility|stretch/, 'mobility'],
+];
+
+// Ergänzt das Ist um die Aktivitäten aus garmin.json. Sie ersetzen am selben Tag, was im Sheet zur gleichen Sportart steht.
+export const mitGarmin = (tage, garmin) => tage.map(tag => {
+  const neu = (garmin?.aktivitaeten ?? []).filter(a => a.startTimeLocal.startsWith(tag.datum))
+    .sort((a, b) => a.startTimeLocal < b.startTimeLocal ? -1 : 1)
+    .map(a => ({
+      id: a.activityId, start: a.startTimeLocal.slice(11, 16), sportart: GARMIN.find(([typ]) => typ.test(a.typeKey))?.[1],
+      dauer_s: Math.round(a.duration), km: a.distance ? a.distance / 1000 : null, puls: a.averageHR,
+    })).filter(a => a.sportart);
+  return { ...tag, ist: [...tag.ist.filter(i => !neu.some(n => verwandt(n.sportart).includes(i.sportart))), ...neu] };
+});
+
 // Gleicht einen Tag aus plan.json ab. heute als 'JJJJ-MM-TT'. „sonstiges“ ist keine Sportart der App.
-// eintraege: { 'JJJJ-MM-TT/…': { rpe, feedback, min, km, sportart, text, wettkampf } }, nur was vom Sheet abweicht. '/+…' sind eigene Einheiten.
+// eintraege: { 'JJJJ-MM-TT/…': { rpe, feedback, min, km, sportart, text, wettkampf, garmin } }, nur was vom Sheet abweicht. '/+…' sind eigene Einheiten.
+// garmin ist die von Hand zugeordnete Aktivität, 0 = keine.
 export function einheitenAm(tag, heute, eintraege = {}) {
   const offen = tag.ist.filter(i => NAMEN[i.sportart]);
   const grund = nr => {
     const id = `${tag.datum}/${nr}`;
     return { id, rpe: tag.rpe, feedback: tag.feedback, ...eintraege[id] };
   };
+  // Von Hand zugeordnete Aktivitäten sind für die anderen Einheiten vergeben.
+  const fest = tag.einheiten.map((_, nr) => offen.find(ist => ist.id && ist.id === grund(nr).garmin));
   // Geänderter Text aus der App, dazu das Original.
   const training = (e, original) => ({ text: e.text ?? original, original: e.text && e.text !== original ? original : undefined });
   const ausSheet = (nr, ist, status, text, ursprung = []) => {
-    const e = grund(nr), vonHand = ohneKm(ist.sportart), moeglich = verwandt(ist.sportart);
-    const sportart = moeglich.includes(e.sportart) ? e.sportart : ist.sportart;
+    const e = grund(nr);
+    const moeglich = ist.id && (status === 'Zusätzlich' || fest.includes(ist)) ? SPORTARTEN : verwandt(ist.sportart);
+    const sportart = moeglich.includes(e.sportart) ? e.sportart : ist.sportart, vonHand = ohneKm(sportart);
     return {
-      ...e, ...training(e, text), sportart, sport: klasse({ sportart }), titel: NAMEN[sportart], status, km: ist.km,
+      ...e, ...training(e, text), sportart, sport: klasse({ sportart }), titel: NAMEN[sportart], status, puls: ist.puls,
+      km: vonHand ? null : e.km ?? ist.km,
       wahl: [...new Set([...moeglich, ...ursprung])],
-      min: !vonHand ? ist.dauer_s / 60 : 'min' in e ? e.min : Math.round(ist.dauer_s / 60), gemessen: !vonHand,
+      min: !vonHand ? e.min ?? ist.dauer_s / 60 : 'min' in e ? e.min : Math.round(ist.dauer_s / 60),
+      gemessen: !vonHand && e.min == null && e.km == null,
     };
   };
   const geplant = tag.einheiten.flatMap((e, nr) => {
@@ -72,8 +95,13 @@ export function einheitenAm(tag, heute, eintraege = {}) {
       gewaehlt ?? { sportart: g.sportart, text: (alle.find(v => klasse(v) === klasse(g)) ?? e).text },
       ...alle.filter(v => v !== gewaehlt && (gewaehlt || verwandt(g.sportart).includes(v.sportart))),
     ];
-    if (!e.gestrichen) for (const v of varianten) {
-      const i = offen.findIndex(ist => klasse(ist) === klasse(v));
+    const zugeordnet = offen.indexOf(fest[nr]);
+    if (zugeordnet >= 0) {
+      const [ist] = offen.splice(zugeordnet, 1);
+      return ausSheet(nr, ist, 'Erledigt', (alle.find(v => klasse(v) === klasse(ist)) ?? e).text);
+    }
+    if (!e.gestrichen && g.garmin !== 0) for (const v of varianten) {
+      const i = offen.findIndex(ist => klasse(ist) === klasse(v) && !fest.includes(ist));
       if (i >= 0) return ausSheet(nr, offen.splice(i, 1)[0], 'Erledigt', v.text,
         g.sportart && !gewaehlt ? alle.map(a => a.sportart).filter(s => s !== 'ruhe') : []);
     }
@@ -90,7 +118,7 @@ export function einheitenAm(tag, heute, eintraege = {}) {
     };
   });
   const eigene = Object.entries(eintraege).filter(([id]) => id.startsWith(`${tag.datum}/+`)).map(([id, e]) => {
-    // Steht sie inzwischen auch im Sheet, zählt sie nur einmal.
+    // Steht sie inzwischen auch im Sheet oder bei Garmin, zählt sie nur einmal.
     const i = offen.findIndex(ist => verwandt(ist.sportart).includes(e.sportart));
     if (i >= 0) return ausSheet(id.split('/')[1], offen.splice(i, 1)[0], 'Zusätzlich');
     return { ...e, id, sport: klasse(e), titel: NAMEN[e.sportart], status: 'Zusätzlich', sportarten: SPORTARTEN, eigene: true };
@@ -112,7 +140,10 @@ export function eintragen(eintraege, tag, id, werte) {
   if (neu) id = einheitenAm(tag, tag.datum, eintraege).find(e =>
     !e.eigene && e.sportarten && !e.min && e.sportarten.some(s => klasse({ sportart: s }) === klasse(werte)))?.id
     ?? `${tag.datum}/+${Date.now()}`;
-  const sheet = einheitenAm(tag, tag.datum).find(e => e.id === id) ?? {};
+  // Verglichen wird mit dem Stand ohne Einträge, aber mit den Zuordnungen von Hand.
+  const zuordnungen = Object.fromEntries(Object.entries(eintraege)
+    .filter(([i, e]) => i.startsWith(`${tag.datum}/`) && e.garmin != null).map(([i, e]) => [i, { garmin: e.garmin }]));
+  const sheet = { ...einheitenAm(tag, tag.datum, zuordnungen).find(e => e.id === id), garmin: null };
   const eintrag = { ...eintraege[id] };
   for (const [feld, v] of Object.entries(werte)) {
     if (neu && v === null) continue;
